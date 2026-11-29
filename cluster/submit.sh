@@ -9,6 +9,9 @@
 # Output budget: 8192 tokens for a thinking agent on every kind, which the runner retries without thinking when it
 # fills them (decision D8.3), so the plain test questions are answered the way the episodes are run; for other
 # agents 256, or 1024 on the plain test questions.
+# The job's resources come from cluster/site.env: SLURM_CPUS (16 if unset), SLURM_MEM (96G), SLURM_GPU_TYPE (a GPU
+# type to ask for, such as 2g.20gb; any type if unset) and SLURM_MAX_HOURS (the partition's time limit, which caps
+# the hours each kind asks for; a run cut off by it continues where it stopped when the same command is run again).
 set -euo pipefail
 cd "$(dirname "$0")/.." && source cluster/site.env
 agent="${1:?agent id from configs/agents.yaml}"; kind="${2:?episodes, probes, short or static}"; suffix="${3:?run id suffix}"; shift 3
@@ -48,6 +51,11 @@ CMD
 else
   echo "unknown kind '$kind': use episodes, probes, short or static" >&2; exit 1
 fi
-sbatch --account "$SLURM_ACCOUNT" --partition "$SLURM_PARTITION" --gres="gpu:${GPUS:-1}" --cpus-per-task=16 --mem=96G \
+if [ -n "${SLURM_MAX_HOURS:-}" ] && [ "$hours" -gt "$SLURM_MAX_HOURS" ]; then
+  echo "asking for $SLURM_MAX_HOURS of the $hours hours that $kind take; run the same command again to continue" >&2
+  hours=$SLURM_MAX_HOURS
+fi
+sbatch --account "$SLURM_ACCOUNT" --partition "$SLURM_PARTITION" \
+  --gres="gpu:${SLURM_GPU_TYPE:+$SLURM_GPU_TYPE:}${GPUS:-1}" --cpus-per-task="${SLURM_CPUS:-16}" --mem="${SLURM_MEM:-96G}" \
   --time="$hours:00:00" --job-name "$suffix-$kind" --output "$DATA_ROOT/logs/slurm-%j.out" \
   cluster/serve_and_run.sbatch "${base##*/}" "$base" "$commands" "$@"
