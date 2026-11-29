@@ -52,7 +52,7 @@ else
   echo "unknown kind '$kind': use episodes, probes, short or static" >&2; exit 1
 fi
 if [ -n "${SLURM_MAX_HOURS:-}" ] && [ "$hours" -gt "$SLURM_MAX_HOURS" ]; then
-  echo "asking for $SLURM_MAX_HOURS of the $hours hours a $kind job takes; run the same command again to continue it" >&2
+  echo "asking for $SLURM_MAX_HOURS of the $hours hours that $kind take; run the same command again to continue" >&2
   hours=$SLURM_MAX_HOURS
 fi
 sbatch --account "$SLURM_ACCOUNT" --partition "$SLURM_PARTITION" \
