@@ -8,8 +8,8 @@ still open. Last updated 2026-11-23.
 | Baseline | What it measures | Status |
 | --- | --- | --- |
 | B1 | the mean score over a few of the agent's long episodes | coded (`analysis/features.py b1`); needs the long runs |
-| B2 | the agent's score on long tasks cut off after 20 steps | coded (`analysis/features.py b2`, `runs/b2_sw_cutoff.yaml`); dev catalog built and runs done for all 8 agents (`docs/colab-run-2026-11-30.md`) |
-| B3 | the share of a fixed random set of 100 non-agentic test questions (maths, general knowledge, reasoning) the plain model gets right | coded (`core.static.build`, `runs/b3_static.yaml`, `analysis/features.py b3`); pool built and runs done for all 8 agents (`docs/colab-run-2026-11-30.md`) |
+| B2 | the agent's score on long tasks cut off after 20 steps | coded (`analysis/features.py b2`, `runs/b2_sw_cutoff.yaml`) |
+| B3 | the share of a fixed random set of 100 non-agentic test questions (maths, general knowledge, reasoning) the plain model gets right | coded (`core.static.build`, `runs/b3_static.yaml`, `analysis/features.py b3`); pool not yet built |
 | B3-PACE | the same, on 100 questions chosen the PACE way | question choice coded (`analysis/pace.py`); used by the prediction step, not yet written |
 
 ## Shared rules
