@@ -107,3 +107,4 @@ compounding probe builders, B2 (short tasks cut off after 20 steps: `runs/b2_sw_
 `cluster/submit.sh <agent> static <suffix>`, PACE question choice in `analysis/pace.py`), vLLM launcher, CPU tests.
 Not yet: ALFWorld, Notepad and Verify scaffolds, state and deferred probes, LoRA training, prediction and metrics.
 `docs/baselines.md` records what was decided for B1, B2 and B3 and what is still open.
+`docs/colab-run-2026-11-30.md` records the B2 and B3 runs for all 8 agents, where they are, and what Colab needed.
