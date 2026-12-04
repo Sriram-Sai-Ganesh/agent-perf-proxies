@@ -1,0 +1,9 @@
+[project]
+name = "train"
+version = "0.0.0"
+description = "LoRA fine-tuning of a base model on the training chats core.sft.render writes"
+requires-python = ">=3.12,<3.13"
+dependencies = ["torch>=2.6", "transformers>=4.57", "peft>=0.17", "accelerate>=1.10", "core"]
+
+[tool.uv.sources]
+core = { path = "..", editable = true }

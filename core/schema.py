@@ -77,6 +77,44 @@ class StaticItem:
     meta: dict = field(default_factory=dict)
 
 
+@dataclass
+class SftSource:
+    """A path of actions to replay into a fine-tuning trajectory, with the agent's thoughts where they are known."""
+
+    trajectory_id: str  # gold/{task_id} for a catalog gold path, eto/{ETO record id} for an ETO expert trajectory
+    source: str  # gold | eto
+    task_id: str
+    actions: list[str]
+    thoughts: list  # one per action: the thought before it, or None where one must still be written
+
+
+@dataclass
+class SftTrajectory:
+    """A replayed path: what the agent saw before each action, and what it thought and did."""
+
+    trajectory_id: str  # the source's id, with /failure-{step} added when a failing action was injected at that step
+    source: str  # gold | eto
+    task_id: str
+    task_text: str
+    templates: list[str]  # the environment's action templates, which the scaffold's system prompt lists
+    steps: list  # [{observation, action, thought, kind}]; kind: normal | failure (injected) | recovery (the step after)
+    final_score: float
+    meta: dict = field(default_factory=dict)
+
+
+@dataclass
+class SftExample:
+    """One training chat: a prompt as the scaffold builds it, the agent's replies in it, and which replies are learned."""
+
+    example_id: str  # {trajectory_id}/{mix}/{index of the step the chat ends at}
+    mix: str  # clean | recovery | state
+    trajectory_id: str
+    task_id: str
+    messages: list  # [{role, content}], ending with the agent's reply
+    train: list[bool]  # one per message: True for the agent's replies the loss is computed on
+    meta: dict = field(default_factory=dict)
+
+
 JSON_TYPES = (list, dict)
 
 

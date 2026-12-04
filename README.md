@@ -11,15 +11,16 @@ are kept outside git.
 
 | Folder | Venv | Purpose |
 | --- | --- | --- |
-| `core/` | root | Row schemas, trajectory store, provenance, model client, scaffolds, episode and probe runner, probe builders, `core.run` entry point |
+| `core/` | root | Row schemas, trajectory store, provenance, model client, scaffolds, episode and probe runner, probe builders, fine-tuning data (`core.sft`), `core.run` entry point |
 | `envs/scienceworld/` | own | ScienceWorld adapter, task catalog, smoke test. Ships its own JRE via `jdk4py` |
 | `serve/` | own | vLLM OpenAI-compatible server for one base model and its LoRA adapters |
+| `train/` | own | LoRA fine-tuning on the training chats `core.sft` makes (`train/sft.py`) |
 | `analysis/` | root | Baseline features from finished runs (`features.py`), choice of test questions (`pace.py`) |
 | `configs/` | | `agents.yaml`: the agent pool (base, adapter, scaffold) |
 | `runs/` | | Run configs for `core.run` |
 | `cluster/` | | `run.sh` (pick a venv, source `site.env`), `site.env.example`, batch job scripts, `publish.sh` |
 | `tests/` | root | CPU tests with a scripted environment and a scripted model |
-| `docs/` | | `baselines.md`: what was decided for the baselines B1, B2 and B3, and what is still open |
+| `docs/` | | `baselines.md`: what was decided for the baselines B1, B2 and B3, and what is still open; `lora.md`: the fine-tuning data and training |
 
 Each folder with a `pyproject.toml` is its own `uv` project and installs `core` by path. Environments, vLLM
 and training never share a venv.
@@ -105,6 +106,7 @@ compounding probe builders, B2 (short tasks cut off after 20 steps: `runs/b2_sw_
 `runs/b2_sw_short_plain.yaml` for comparison), B1 (`analysis/features.py b1`), B3 (pool built once with
 `python -m core.static.build --out $DATA_ROOT/static/pool.jsonl`, answered with `runs/b3_static.yaml` or
 `cluster/submit.sh <agent> static <suffix>`, PACE question choice in `analysis/pace.py`), vLLM launcher, CPU tests.
-Not yet: ALFWorld, Notepad and Verify scaffolds, state and deferred probes, LoRA training, prediction and metrics.
+LoRA training data and training script (`core.sft`, `train/sft.py`, see `docs/lora.md`), not yet run.
+Not yet: ALFWorld, Notepad and Verify scaffolds, state and deferred probes, trained adapters, prediction and metrics.
 `docs/baselines.md` records what was decided for B1, B2 and B3 and what is still open.
 `docs/colab-run-2026-11-30.md` records the B2 and B3 runs for all 8 agents, where they are, and what Colab needed.
