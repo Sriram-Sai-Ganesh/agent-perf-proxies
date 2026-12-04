@@ -13,6 +13,7 @@ the last one.
 import argparse
 import hashlib
 import json
+import math
 import os
 
 import torch
@@ -106,15 +107,18 @@ def main() -> None:
     model.print_trainable_parameters()
 
     checkpoints = os.path.join(args.out, "checkpoints")
+    # warm-up over the first 3% of optimizer steps, as a step count: recent transformers versions dropped warmup_ratio
+    accumulation = args.batch // args.micro_batch
+    steps = math.ceil(args.epochs * math.ceil(math.ceil(len(train) / args.micro_batch) / accumulation))
     training_args = TrainingArguments(
         output_dir=checkpoints,
         num_train_epochs=args.epochs,
         per_device_train_batch_size=args.micro_batch,
         per_device_eval_batch_size=args.micro_batch,
-        gradient_accumulation_steps=args.batch // args.micro_batch,
+        gradient_accumulation_steps=accumulation,
         learning_rate=args.lr,
         lr_scheduler_type="cosine",
-        warmup_ratio=0.03,
+        warmup_steps=math.ceil(0.03 * steps),
         bf16=True,
         gradient_checkpointing=True,
         gradient_checkpointing_kwargs={"use_reentrant": False},
