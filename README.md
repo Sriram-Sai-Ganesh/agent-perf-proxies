@@ -111,3 +111,5 @@ trained, stored in the results dataset under `adapters/`, and listed in `configs
 Not yet: ALFWorld, Notepad and Verify scaffolds, state and deferred probes, prediction and metrics.
 `docs/baselines.md` records what was decided for B1, B2 and B3 and what is still open.
 `docs/colab-run-2026-11-30.md` records the B2 and B3 runs for all 8 agents, where they are, and what Colab needed.
+`docs/colab-run-2026-12-05.md` records the B2 and B3 runs of the six LoRA adapter agents and how they compare
+with their base models.
