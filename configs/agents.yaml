@@ -1,11 +1,19 @@
-# The agent pool. An agent is a base, an optional LoRA adapter, and a scaffold. Adapters are added as they are trained.
+# The agent pool. An agent is a base, an optional LoRA adapter, and a scaffold.
 bases:
   granite-4.1-3b: {hub_id: ibm-granite/granite-4.1-3b, thinking: false}
   granite-4.1-8b: {hub_id: ibm-granite/granite-4.1-8b, thinking: false}
   granite-4.2-8b: {hub_id: ibm-granite/granite-4.2-8b, thinking: false}
   gemma-4-e2b:    {hub_id: google/gemma-4-E2B-it, thinking: false}
   gemma-4-12b:    {hub_id: google/gemma-4-12B-it, thinking: false}
-adapters: {}
+# LoRA adapters (docs/lora.md), downloaded from the results dataset: hf download $RESULTS_REPO --repo-type dataset
+# --include 'adapters/*' --local-dir $DATA_ROOT/shared. The name is what the server serves the adapter as.
+adapters:
+  granite-4.1-3b-clean: {path: $DATA_ROOT/shared/adapters/granite-4.1-3b-clean/adapter}
+  granite-4.1-3b-recovery: {path: $DATA_ROOT/shared/adapters/granite-4.1-3b-recovery/adapter}
+  granite-4.1-3b-state: {path: $DATA_ROOT/shared/adapters/granite-4.1-3b-state/adapter}
+  granite-4.1-8b-clean: {path: $DATA_ROOT/shared/adapters/granite-4.1-8b-clean/adapter}
+  granite-4.1-8b-recovery: {path: $DATA_ROOT/shared/adapters/granite-4.1-8b-recovery/adapter}
+  granite-4.1-8b-state: {path: $DATA_ROOT/shared/adapters/granite-4.1-8b-state/adapter}
 agents:
   - {id: granite-4.1-3b/none/react, base: granite-4.1-3b, scaffold: react}
   - {id: granite-4.1-8b/none/react, base: granite-4.1-8b, scaffold: react}
@@ -15,3 +23,9 @@ agents:
   - {id: gemma-4-e2b/none/react-think, base: gemma-4-e2b, scaffold: react, thinking: true}
   - {id: gemma-4-12b/none/react,    base: gemma-4-12b,    scaffold: react}
   - {id: gemma-4-12b/none/react-think, base: gemma-4-12b, scaffold: react, thinking: true}
+  - {id: granite-4.1-3b/granite-4.1-3b-clean/react, base: granite-4.1-3b, adapter: granite-4.1-3b-clean, scaffold: react}
+  - {id: granite-4.1-3b/granite-4.1-3b-recovery/react, base: granite-4.1-3b, adapter: granite-4.1-3b-recovery, scaffold: react}
+  - {id: granite-4.1-3b/granite-4.1-3b-state/react, base: granite-4.1-3b, adapter: granite-4.1-3b-state, scaffold: react}
+  - {id: granite-4.1-8b/granite-4.1-8b-clean/react, base: granite-4.1-8b, adapter: granite-4.1-8b-clean, scaffold: react}
+  - {id: granite-4.1-8b/granite-4.1-8b-recovery/react, base: granite-4.1-8b, adapter: granite-4.1-8b-recovery, scaffold: react}
+  - {id: granite-4.1-8b/granite-4.1-8b-state/react, base: granite-4.1-8b, adapter: granite-4.1-8b-state, scaffold: react}

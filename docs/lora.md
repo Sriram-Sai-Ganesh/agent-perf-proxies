@@ -6,7 +6,7 @@ data mixes. That makes six adapters. Each adapter, served on its base model with
   pairs).
 - **Validity check:** whether each fine-tune moves the capability it targets most.
 
-This file records how the training data is made and how the adapters are trained. Last updated 2026-12-03.
+This file records how the training data is made and how the adapters are trained. Last updated 2026-12-05.
 
 | Mix | What the model learns from | Targets |
 | --- | --- | --- |
@@ -146,9 +146,9 @@ cluster/run.sh train train/sft.py --base ibm-granite/granite-4.1-8b --data $DATA
 
 ## Still to do
 
-- Run the four data steps and the six trainings on Colab (A100).
-- Upload the adapters to the shared results dataset, and add them to `configs/agents.yaml` as `adapters:` entries and
-  agents such as `granite-4.1-8b/granite-4.1-8b-clean/react`.
+- Done 2026-12-04: the four data steps and the six trainings ran on a Colab A100. The adapters are in the results
+  dataset under `adapters/<name>/` (with `provenance.json` and `log_history.json`), the training chats under `sft/`,
+  and the six agents, such as `granite-4.1-8b/granite-4.1-8b-clean/react`, are in `configs/agents.yaml`.
 - Before the full evaluation, check each adapter with B2 against its base model. It should:
   - keep the `Thought:`/`Action:` format;
   - have a valid-action rate at least as high as the base;
