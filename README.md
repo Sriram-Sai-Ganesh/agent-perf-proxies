@@ -106,7 +106,8 @@ compounding probe builders, B2 (short tasks cut off after 20 steps: `runs/b2_sw_
 `runs/b2_sw_short_plain.yaml` for comparison), B1 (`analysis/features.py b1`), B3 (pool built once with
 `python -m core.static.build --out $DATA_ROOT/static/pool.jsonl`, answered with `runs/b3_static.yaml` or
 `cluster/submit.sh <agent> static <suffix>`, PACE question choice in `analysis/pace.py`), vLLM launcher, CPU tests.
-LoRA training data and training script (`core.sft`, `train/sft.py`, see `docs/lora.md`), not yet run.
-Not yet: ALFWorld, Notepad and Verify scaffolds, state and deferred probes, trained adapters, prediction and metrics.
+LoRA training data and training script (`core.sft`, `train/sft.py`, see `docs/lora.md`); the six adapters are
+trained, stored in the results dataset under `adapters/`, and listed in `configs/agents.yaml`.
+Not yet: ALFWorld, Notepad and Verify scaffolds, state and deferred probes, prediction and metrics.
 `docs/baselines.md` records what was decided for B1, B2 and B3 and what is still open.
 `docs/colab-run-2026-11-30.md` records the B2 and B3 runs for all 8 agents, where they are, and what Colab needed.
