@@ -20,7 +20,7 @@ are kept outside git.
 | `runs/` | | Run configs for `core.run` |
 | `cluster/` | | `run.sh` (pick a venv, source `site.env`), `site.env.example`, batch job scripts, `publish.sh` |
 | `tests/` | root | CPU tests with a scripted environment and a scripted model |
-| `docs/` | | `baselines.md`: what was decided for the baselines B1, B2 and B3, and what is still open; `lora.md`: the fine-tuning data and training |
+| `docs/` | | `baselines.md`: what was decided for the baselines B1, B2 and B3, and what is still open; `lora.md`: the fine-tuning data and training; `scaffolds.md`: the three scaffolds |
 
 Each folder with a `pyproject.toml` is its own `uv` project and installs `core` by path. Environments, vLLM
 and training never share a venv.
@@ -101,14 +101,15 @@ line, which `core.index` skips; a rerun gets a new run id.
 
 ## Status
 
-Working: ScienceWorld adapter and catalog, ReAct scaffold, episode and probe runner with resume, recovery and
+Working: ScienceWorld adapter and catalog, ReAct, Notepad and Verify scaffolds (`docs/scaffolds.md`), episode and probe runner with resume, recovery and
 compounding probe builders, B2 (short tasks cut off after 20 steps: `runs/b2_sw_cutoff.yaml`, and
 `runs/b2_sw_short_plain.yaml` for comparison), B1 (`analysis/features.py b1`), B3 (pool built once with
 `python -m core.static.build --out $DATA_ROOT/static/pool.jsonl`, answered with `runs/b3_static.yaml` or
 `cluster/submit.sh <agent> static <suffix>`, PACE question choice in `analysis/pace.py`), vLLM launcher, CPU tests.
 LoRA training data and training script (`core.sft`, `train/sft.py`, see `docs/lora.md`); the six adapters are
 trained, stored in the results dataset under `adapters/`, and listed in `configs/agents.yaml`.
-Not yet: ALFWorld, Notepad and Verify scaffolds, state and deferred probes, prediction and metrics.
+Every base agent is in `configs/agents.yaml` under each scaffold; the Notepad and Verify agents have no runs yet.
+Not yet: ALFWorld, state and deferred probes, prediction and metrics.
 `docs/baselines.md` records what was decided for B1, B2 and B3 and what is still open.
 `docs/colab-run-2026-11-30.md` records the B2 and B3 runs for all 8 agents, where they are, and what Colab needed.
 `docs/colab-run-2026-12-05.md` records the B2 and B3 runs of the six LoRA adapter agents and how they compare

@@ -29,3 +29,20 @@ agents:
   - {id: granite-4.1-8b/granite-4.1-8b-clean/react, base: granite-4.1-8b, adapter: granite-4.1-8b-clean, scaffold: react}
   - {id: granite-4.1-8b/granite-4.1-8b-recovery/react, base: granite-4.1-8b, adapter: granite-4.1-8b-recovery, scaffold: react}
   - {id: granite-4.1-8b/granite-4.1-8b-state/react, base: granite-4.1-8b, adapter: granite-4.1-8b-state, scaffold: react}
+  # every base agent under the Notepad and Verify scaffolds (docs/scaffolds.md)
+  - {id: granite-4.1-3b/none/notepad, base: granite-4.1-3b, scaffold: notepad}
+  - {id: granite-4.1-8b/none/notepad, base: granite-4.1-8b, scaffold: notepad}
+  - {id: granite-4.2-8b/none/notepad, base: granite-4.2-8b, scaffold: notepad}
+  - {id: granite-4.2-8b/none/notepad-think, base: granite-4.2-8b, scaffold: notepad, thinking: true}
+  - {id: gemma-4-e2b/none/notepad, base: gemma-4-e2b, scaffold: notepad}
+  - {id: gemma-4-e2b/none/notepad-think, base: gemma-4-e2b, scaffold: notepad, thinking: true}
+  - {id: gemma-4-12b/none/notepad, base: gemma-4-12b, scaffold: notepad}
+  - {id: gemma-4-12b/none/notepad-think, base: gemma-4-12b, scaffold: notepad, thinking: true}
+  - {id: granite-4.1-3b/none/verify, base: granite-4.1-3b, scaffold: verify}
+  - {id: granite-4.1-8b/none/verify, base: granite-4.1-8b, scaffold: verify}
+  - {id: granite-4.2-8b/none/verify, base: granite-4.2-8b, scaffold: verify}
+  - {id: granite-4.2-8b/none/verify-think, base: granite-4.2-8b, scaffold: verify, thinking: true}
+  - {id: gemma-4-e2b/none/verify, base: gemma-4-e2b, scaffold: verify}
+  - {id: gemma-4-e2b/none/verify-think, base: gemma-4-e2b, scaffold: verify, thinking: true}
+  - {id: gemma-4-12b/none/verify, base: gemma-4-12b, scaffold: verify}
+  - {id: gemma-4-12b/none/verify-think, base: gemma-4-12b, scaffold: verify, thinking: true}

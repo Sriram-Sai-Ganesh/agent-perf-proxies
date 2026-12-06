@@ -83,7 +83,7 @@ def run_episode(
                 completion_tokens=reply.completion_tokens,
                 cached_tokens=reply.cached_tokens,
                 latency_s=reply.latency_s,
-                scaffold_state=_scaffold_state(reply),
+                scaffold_state=_scaffold_state(reply) | scaffold.record(state),
             )
         )
         invalid = 0 if result.valid else invalid + 1
@@ -116,10 +116,17 @@ def run_probe(
     environment score moved. With `continuation` > 0 the agent then keeps acting for that many steps, and the scored
     row also records `correct_progress_within`: whether the score rose above `score_before` at any point from the
     scored step to the end of the continuation. Returns one row per step taken.
+
+    A scaffold that keeps notes (Notepad) first rebuilds them over the prefix with one call per prefix step, so the
+    agent has the notes it would have written; those calls come first in the returned rows (see `_rebuild_notes`).
     """
     taken = [a for _, a in item.prefix]
-    before = replay(env, item.source_task_id, taken)
-    state = scaffold.from_prefix(item.task_text, env.action_templates(), item.prefix)
+    if hasattr(scaffold, "notes_prompt"):
+        state, before, rebuilt = _rebuild_notes(client, agent_id, thinking, scaffold, env, item, seed, sampling, run_id)
+    else:
+        before = replay(env, item.source_task_id, taken)
+        state = scaffold.from_prefix(item.task_text, env.action_templates(), item.prefix)
+        rebuilt = []
     free = int(item.meta.get("free_steps", 0))
     rows: list[StepRow] = []
     observation = before.observation
@@ -150,7 +157,7 @@ def run_probe(
                 completion_tokens=reply.completion_tokens,
                 cached_tokens=reply.cached_tokens,
                 latency_s=reply.latency_s,
-                scaffold_state=_scaffold_state(reply),
+                scaffold_state=_scaffold_state(reply) | scaffold.record(state),
                 meta={
                     "family": item.family,
                     "scored": scored,
@@ -168,7 +175,50 @@ def run_probe(
     if len(rows) > free:
         rows[free].meta["continuation"] = continuation
         rows[free].meta["correct_progress_within"] = max(r.score for r in rows[free:]) > rows[free].meta["score_before"]
-    return rows
+    return rebuilt + rows
+
+
+REBUILD_SEED = 50000  # added to the seed of note rebuild calls, apart from the agent's own steps (0, 1, 2, ...)
+
+
+def _rebuild_notes(client, agent_id, thinking, scaffold, env, item: ProbeItem, seed, sampling, run_id):
+    """Replay a probe prefix for a scaffold that keeps notes, asking the agent at each prefix step for its updated notes
+    (the action is the prefix's). Returns the scaffold state, the environment's state after the prefix, and one row per
+    prefix step. The rows are marked `note_rebuild` and numbered from -len(prefix) to -1, before the agent's own steps;
+    their tokens count toward the probe's cost."""
+    state = scaffold.from_prefix(item.task_text, env.action_templates(), [])
+    before = replay(env, item.source_task_id, [])
+    rows = []
+    for i, (observation, action) in enumerate(item.prefix):
+        prompt = scaffold.notes_prompt(state, observation, action)
+        reply = _call(client, prompt, seed * 100003 + REBUILD_SEED + i, sampling, thinking)
+        scaffold.add_prefix_step(state, observation, action, reply.text)
+        before = env.step(action)
+        rows.append(
+            StepRow(
+                run_id=run_id,
+                agent_id=agent_id,
+                kind="probe",
+                item_id=item.probe_id,
+                seed=seed,
+                step=i - len(item.prefix),
+                observation=observation,
+                prompt=prompt,
+                completion=reply.text,
+                action=action,
+                valid=before.valid,
+                reward=before.reward,
+                score=before.score,
+                done=before.done,
+                prompt_tokens=reply.prompt_tokens,
+                completion_tokens=reply.completion_tokens,
+                cached_tokens=reply.cached_tokens,
+                latency_s=reply.latency_s,
+                scaffold_state=_scaffold_state(reply) | scaffold.record(state),
+                meta={"family": item.family, "scored": False, "note_rebuild": True},
+            )
+        )
+    return state, before, rows
 
 
 def run_static(
