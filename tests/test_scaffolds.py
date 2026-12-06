@@ -9,8 +9,10 @@ from core.llm import Sampling
 from core.probes import recovery
 from core.runner import run_episode, run_probe
 from core.scaffolds import load_scaffold
-from core.scaffolds.notepad import Notepad
+from core.scaffolds.notepad import FORMAT as NOTEPAD_FORMAT
+from core.scaffolds.notepad import NOTES_SHOWN, Notepad, history_reply
 from core.scaffolds.react import SYSTEM, ReAct
+from core.scaffolds.verify import FORMAT as VERIFY_FORMAT
 from core.scaffolds.verify import Verify, verdict
 
 S = Sampling()
@@ -55,16 +57,18 @@ def test_load_scaffold_takes_the_window_for_every_scaffold():
         assert isinstance(scaffold, cls) and scaffold.window == 7
 
 
-def test_notepad_keeps_notes_shows_them_once_and_drops_them_from_the_history():
+def test_notepad_keeps_notes_shows_them_once_and_puts_a_placeholder_in_the_history():
     pad = Notepad()
     state = pad.start("find the key", ["take OBJ"])
     assert "{" not in state["system"] and "take OBJ" in state["system"] and "1000 characters" in state["system"]
-    assert pad.prompt(state, "A room.")[-1]["content"].endswith("Your notes:\n(none yet)")
+    assert pad.prompt(state, "A room.")[-1]["content"].endswith(f"Your notes:\n(none yet)\n\n{NOTEPAD_FORMAT}")
     action = pad.parse(state, "A room.", "Thought: look.\nNotes: key is in the box\nsecond line\nAction: Take Box.")
     assert action == "take box" and state["notes"] == "key is in the box\nsecond line"
-    assert state["history"] == [("A room.", "Thought: look.\nAction: Take Box.")]
+    assert state["history"] == [("A room.", f"Thought: look.\nNotes: {NOTES_SHOWN}\nAction: Take Box.")]
     msgs = pad.prompt(state, "You have the box.")
-    assert msgs[-1]["content"] == "Observation: You have the box.\n\nYour notes:\nkey is in the box\nsecond line"
+    assert msgs[-1]["content"] == (
+        f"Observation: You have the box.\n\nYour notes:\nkey is in the box\nsecond line\n\n{NOTEPAD_FORMAT}"
+    )
     assert sum("key is in the box" in m["content"] for m in msgs) == 1
     assert pad.record(state) == {"notes": "key is in the box\nsecond line"}
 
@@ -85,7 +89,9 @@ def test_notepad_notes_outlast_the_history_window():
     assert rows[-1].score == 1.0
     last = rows[-1].prompt
     assert "earlier steps omitted" in last[1]["content"]
-    assert last[-1]["content"].endswith(f"Your notes:\nat step {len(rows) - 2}")
+    assert last[-1]["content"].endswith(f"Your notes:\nat step {len(rows) - 2}\n\n{NOTEPAD_FORMAT}")
+    # every past reply in the prompt shows a Notes line, though its notes are not repeated
+    assert all(f"Notes: {NOTES_SHOWN}" in m["content"] for m in last if m["role"] == "assistant")
     assert [r.scaffold_state["notes"] for r in rows] == [f"at step {i}" for i in range(len(rows))]
 
 
@@ -105,7 +111,8 @@ def test_notepad_probe_rebuilds_the_notes_over_the_prefix():
     assert rebuilt[-1].score == scored[0].meta["score_before"]
     # the scored step sees the notes from the last rebuild call, and is right as with ReAct
     last_at = re.search(r"step (\d+) of", item.prefix[-1][0]).group(1)
-    assert scored[0].prompt[-1]["content"].endswith(f"Your notes:\nsaw step {last_at}")
+    assert scored[0].prompt[-1]["content"].endswith(f"Your notes:\nsaw step {last_at}\n\n{NOTEPAD_FORMAT}")
+    assert NOTEPAD_FORMAT not in rebuilt[0].prompt[-1]["content"]  # a rebuild call asks for notes only
     assert scored[0].meta["scored"] and scored[0].meta["correct_exact"] and scored[0].step == 0
     (react_row,) = run_probe(ScriptedClient(), "a", False, ReAct(), env, item, 0, S, "r")
     assert react_row.action == scored[0].action
@@ -114,7 +121,28 @@ def test_notepad_probe_rebuilds_the_notes_over_the_prefix():
 def test_notepad_from_prefix_has_the_prefix_and_no_notes():
     pad = Notepad()
     state = pad.from_prefix("t", ["x"], [["o1", "a1"], ["o2", "a2"]])
-    assert state["history"] == [("o1", "Action: a1"), ("o2", "Action: a2")] and state["notes"] == ""
+    assert state["history"] == [
+        ("o1", f"Notes: {NOTES_SHOWN}\nAction: a1"),
+        ("o2", f"Notes: {NOTES_SHOWN}\nAction: a2"),
+    ]
+    assert state["notes"] == ""
+
+
+def test_notepad_history_reply_and_action_without_an_action_line():
+    assert history_reply("Thought: a.\nAction: b") == f"Thought: a.\nNotes: {NOTES_SHOWN}\nAction: b"
+    assert history_reply("go north") == f"go north\nNotes: {NOTES_SHOWN}"
+    assert history_reply("") == f"Notes: {NOTES_SHOWN}"
+    # with no Action line the action is the reply's last line, never the placeholder
+    pad = Notepad()
+    state = pad.start("t", ["x"])
+    assert pad.parse(state, "o", "go north\nNotes: n") == "go north" and state["notes"] == "n"
+
+
+def test_verify_ends_the_newest_message_with_the_format():
+    v = Verify()
+    state = v.start("t", ["x"])
+    assert v.prompt(state, "o")[-1]["content"].endswith(f"\n\n{VERIFY_FORMAT}")
+    assert 'write "Check: none"' in state["system"]
 
 
 def test_verify_records_the_check_and_plan_of_each_step():
