@@ -33,10 +33,12 @@ earlier ReAct run stays valid.
 The agent rewrites its notes in full every turn. A reply with no `Notes:` line, or an empty one, keeps the old
 notes. Notes longer than 1,000 characters are cut, and end with `[cut]`.
 
-The notes appear once in each prompt: at the end of the newest user message, after the observation. Past replies are
-kept in the history without their notes. Two reasons:
+The notes appear once in each prompt: in the newest user message, after the observation. In past replies, the notes
+are replaced by a placeholder line, `Notes: (kept; your notes are shown in the latest message)`. Two reasons:
 - The prompt then holds one copy of the notes, not one per past turn.
 - Earlier turns stay the same from one step to the next, so the server's prefix cache still works.
+
+The newest user message ends with a one-line reminder of the reply format.
 
 Because the window drops turns older than 40 steps, the notes are the only part of an episode that outlasts it.
 
@@ -59,7 +61,8 @@ Each reply starts with a check of the latest observation:
 - When the check says it failed, a `Plan:` line follows with what to do instead.
 
 The check and plan are lines of the same reply, so Verify makes one call per step, like ReAct. They stay in the
-history the same way thoughts do.
+history the same way thoughts do. The first turn has a check too, `Check: none`, and the newest user message ends with
+a one-line reminder of the reply format.
 
 `scaffold_state.check` holds the check's verdict:
 - `worked` or `failed`, from the first word of the check;
@@ -68,6 +71,16 @@ history the same way thoughts do.
 It can be compared with whether the environment accepted the action, to see whether the agent notices its failures.
 
 Probes need no change. The check reads the latest observation, which is what the recovery probe shows.
+
+### Why the placeholder and the reminder
+
+Small models copy the format of their own earlier replies more than they follow the system prompt. In the first
+pilot (2026-12-06), granite-4.1-3b and gemma-4-E2B ran 20 B2 tasks under each scaffold:
+- Past replies had no `Notes:` line at all, and both models wrote notes on the first turn only (6-8% of replies).
+- With the check asked for only in the system prompt, they almost never wrote one (0% and 4% of replies). granite-4.1-3b
+  mostly replied with a bare action.
+
+The runs are `traces/colab-akulka15/pilot_b2_*`. The placeholder line and the reminder are the fix.
 
 ## Agents
 
