@@ -21,6 +21,8 @@ B3: each agent's plain model answers non-agentic questions (steps of kind "stati
 the agent's accuracy on one fixed random set of questions, the same for every agent, left empty at a budget that the
 tokens of those questions pass. It also writes every agent's result on every question (right or wrong, tokens spent),
 from which the prediction step makes the second version, "B3-PACE", by choosing the questions itself (analysis/pace.py).
+The questions use no scaffold, so an agent without static runs of its own takes the answers of the same model under
+another scaffold.
 """
 
 import argparse
@@ -32,6 +34,7 @@ from statistics import mean
 
 from analysis import pace
 from core import provenance, store
+from core.agent import AgentSpec, load_agents
 from core.summarize import episodes
 
 BETAS = [0.005, 0.01, 0.02, 0.05, 0.1]
@@ -188,6 +191,27 @@ def static_results(step_records: list[dict]) -> list[dict]:
     return rows
 
 
+def share_static_results(results: list[dict], agents: list[AgentSpec], wanted: set[str]) -> list[dict]:
+    """The static results, plus copies for each wanted agent that answered no questions itself.
+
+    Static questions are asked with no scaffold, so agents that differ only in scaffold give the same answers. An
+    agent with no answers of its own takes those of an agent with the same base model, adapter and thinking setting.
+    """
+    answered = {r["agent_id"] for r in results}
+    by_model: dict[tuple, list[str]] = defaultdict(list)
+    for a in agents:
+        if a.id in answered:
+            by_model[(a.base, a.adapter, a.thinking)].append(a.id)
+    shared = list(results)
+    for a in agents:
+        sources = by_model.get((a.base, a.adapter, a.thinking))
+        if a.id not in wanted or a.id in answered or not sources:
+            continue
+        print(f"agent {a.id}: static answers taken from {sources[0]}, the same model under another scaffold")
+        shared += [r | {"agent_id": a.id} for r in results if r["agent_id"] == sources[0]]
+    return shared
+
+
 def random_question_ids(pool_ids: list[str], n: int, seed: int) -> list[str]:
     """``n`` question ids drawn at random from the pool; the same ids and seed give the same draw in any order."""
     return random.Random(seed).sample(sorted(pool_ids), n)
@@ -281,8 +305,10 @@ def run_b2(args: argparse.Namespace) -> None:
 def run_b3(args: argparse.Namespace) -> None:
     out_dir = os.path.dirname(args.out) or "."
     record = provenance.start(out_dir, vars(args), name="provenance_features_b3.json")
-    results = static_results(read_steps(args.static_steps))
     c_full = full_cost(read_steps(args.truth_steps))
+    results = share_static_results(
+        static_results(read_steps(args.static_steps)), load_agents(args.agents_file), set(c_full)
+    )
     for agent in sorted({r["agent_id"] for r in results} - set(c_full)):
         print(f"skipped agent {agent}: in the static files but not in the truth files")
     results = [r for r in results if r["agent_id"] in c_full]
@@ -326,6 +352,7 @@ def main() -> None:
     b3.add_argument("--out", required=True, help="features Parquet file")
     b3.add_argument("--betas", type=parse_betas, default=BETAS, help="comma-separated shares of the full cost")
     b3.add_argument("--n", type=int, default=100, help="how many random questions")
+    b3.add_argument("--agents-file", default="configs/agents.yaml", help="the agent pool, to match agents by model")
     b3.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
     if args.method == "b1":

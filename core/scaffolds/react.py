@@ -18,12 +18,13 @@ ACTION_RE = re.compile(r"Action:\s*(.+)", re.IGNORECASE)
 
 class ReAct:
     name = "react"
+    system = SYSTEM  # the system prompt; {templates} is filled in with the environment's action templates
 
     def __init__(self, window: int = 40):
         self.window = window  # how many past turns the prompt keeps
 
     def start(self, task_text: str, templates: list[str]) -> dict:
-        return {"system": SYSTEM.format(templates="\n".join(templates)), "task": task_text, "history": []}
+        return {"system": self.system.format(templates="\n".join(templates)), "task": task_text, "history": []}
 
     def prompt(self, state: dict, observation: str) -> list[dict]:
         history = state["history"]
@@ -49,6 +50,10 @@ class ReAct:
         state = self.start(task_text, templates)
         state["history"] = [(obs, f"Action: {action}") for obs, action in prefix]
         return state
+
+    def record(self, state: dict) -> dict:
+        """What the scaffold adds to the step's saved row beyond the reply; ReAct adds nothing."""
+        return {}
 
 
 def parse_action(completion: str) -> str:

@@ -14,8 +14,10 @@ from analysis.features import (
     gold_reference,
     long_episodes_by_seed,
     random_question_ids,
+    share_static_results,
     static_results,
 )
+from core.agent import AgentSpec
 from core.llm import Sampling
 from core.runner import run_episode
 from core.scaffolds.react import ReAct
@@ -241,3 +243,28 @@ def test_b3_fixed_sample_says_how_many_questions_are_missing_and_uses_the_answer
     rows = b3_random_features(static_results(partial), POOL, {"a": 1000.0}, betas=[0.1], n=5, seed=0)
     assert "3 of the 5 random questions have no answer" in capsys.readouterr().out
     assert rows[0]["feature"] == 0.5 and rows[0]["n_items"] == 2 and rows[0]["tokens_spent"] == 20
+
+
+def spec(agent_id: str, base: str, scaffold: str, thinking: bool = False, adapter: str | None = None) -> AgentSpec:
+    return AgentSpec(agent_id, base, f"hub/{base}", adapter, None, scaffold, thinking)
+
+
+def test_static_answers_are_shared_by_agents_that_differ_only_in_scaffold(capsys):
+    agents = [
+        spec("m/none/react", "m", "react"),
+        spec("m/none/notepad", "m", "notepad"),
+        spec("m/none/verify-think", "m", "verify", thinking=True),
+        spec("m/lora/notepad", "m", "notepad", adapter="lora"),
+        spec("n/none/verify", "n", "verify"),
+    ]
+    results = static_results(answers("m/none/react", {"q00"}) + answers("n/none/verify", set(POOL)))
+    wanted = {a.id for a in agents} - {"m/none/verify-think"}
+    shared = share_static_results(results, agents, wanted)
+    by_agent = {}
+    for r in shared:
+        by_agent.setdefault(r["agent_id"], []).append(r)
+    # thinking, adapter and unwanted agents take nothing; an agent with answers of its own keeps them
+    assert set(by_agent) == {"m/none/react", "m/none/notepad", "n/none/verify"}
+    assert [r | {"agent_id": "m/none/react"} for r in by_agent["m/none/notepad"]] == by_agent["m/none/react"]
+    assert len(by_agent["n/none/verify"]) == len(POOL)
+    assert "agent m/none/notepad: static answers taken from m/none/react" in capsys.readouterr().out
