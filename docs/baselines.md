@@ -10,7 +10,7 @@ still open. Last updated 2026-11-23.
 | B1 | the mean score over a few of the agent's long episodes | coded (`analysis/features.py b1`); needs the long runs |
 | B2 | the agent's score on long tasks cut off after 20 steps | coded (`analysis/features.py b2`, `runs/b2_sw_cutoff.yaml`); dev catalog built and runs done for the 8 base agents (`docs/colab-run-2026-11-30.md`) and the 6 adapter agents (`docs/colab-run-2026-12-05.md`) |
 | B3 | the share of a fixed random set of 100 non-agentic test questions (maths, general knowledge, reasoning) the plain model gets right | coded (`core.static.build`, `runs/b3_static.yaml`, `analysis/features.py b3`); pool built and runs done for the 8 base agents (`docs/colab-run-2026-11-30.md`) and the 6 adapter agents (`docs/colab-run-2026-12-05.md`) |
-| B3-PACE | the same, on 100 questions chosen the PACE way | question choice coded (`analysis/pace.py`); used by the prediction step, not yet written |
+| B3-PACE | the same, on 100 questions chosen the PACE way | question choice coded (`analysis/pace.py`); chosen in every fold by the prediction step (`analysis/predict.py`, `docs/predict.md`) |
 
 ## Shared rules
 
@@ -34,8 +34,8 @@ Take the agent's long episodes in random order until the budget is spent, and us
 prediction directly (no regression). No extra episodes are run: B1 is drawn from the long-evaluation runs
 themselves, one seed at a time.
 
-**Open question for whoever builds the long-task scores.** The long-task score B1 is checked against is the
-mean over all the agent's long episodes, including the ones B1 drew. B1 then partly contains the answer it is
+**Decided 2026-12-06 (`docs/predict.md`): B1 is checked against the other seeds only.** The question was: the
+long-task score B1 is checked against is the mean over all the agent's long episodes, including the ones B1 drew. B1 then partly contains the answer it is
 predicting, which makes it look better than running a few new episodes would. The effect grows with the
 budget (at 10%, B1 uses about 27 of the episodes). B2, B3 and the probes use separate tasks and questions, so
 they do not have this advantage. Suggested fix: draw B1 from one seed and check it against the mean of the
