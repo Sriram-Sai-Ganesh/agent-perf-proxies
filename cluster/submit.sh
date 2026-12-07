@@ -1,11 +1,15 @@
 #!/bin/bash
-# Queue one agent on the pilot's 15 long episodes, its 252 probes, the two B2 short-task runs or the B3 pool of plain
-# test questions as a Slurm batch job that serves the agent's base model and runs against it
+# Queue one agent on the pilot's 15 long episodes, its recovery and compounding probes, the two B2 short-task runs or
+# the B3 pool of plain test questions as a Slurm batch job that serves the agent's base model and runs against it
 # (cluster/serve_and_run.sbatch).
-#   cluster/submit.sh <agent id> <episodes|probes|short|static> <run suffix> [server.py args...]
+#   cluster/submit.sh <agent id> <kind> <run suffix> [server.py args...]
+#   where kind is episodes, probes, short or static
 #   GPUS=2 cluster/submit.sh gemma-4-12b/none/react-think probes g412bthink_16k --dp 2 --reasoning-parser gemma4
-# Run ids are pilot_sw_long_<suffix>, or pilot_recovery_<suffix> and pilot_compounding_<suffix>, or
-# b2_sw_cutoff_<suffix> and b2_sw_short_plain_<suffix>, or b3_static_<suffix>.
+#   ENVIRONMENT=alfworld cluster/submit.sh granite-4.1-3b/none/react probes granite413b_react
+# ENVIRONMENT is the game, scienceworld (the default) or alfworld; ALFWorld has the probes and static kinds.
+# Run ids are pilot_sw_long_<suffix>, or pilot_recovery_<suffix> and pilot_compounding_<suffix> (ALFWorld:
+# alfworld_recovery_<suffix> and alfworld_compounding_<suffix>), or b2_sw_cutoff_<suffix> and
+# b2_sw_short_plain_<suffix>, or b3_static_<suffix>.
 # Output budget: 8192 tokens for a thinking agent on every kind, which the runner retries without thinking when it
 # fills them (decision D8.3), so the plain test questions are answered the way the episodes are run; for other
 # agents 256, or 1024 on the plain test questions.
@@ -23,8 +27,21 @@ print(cfg["bases"][a["base"]]["hub_id"], a.get("thinking", False))
 PY
 )
 [ "$thinking" = True ] && max_tokens=8192 || max_tokens=256
-run="cluster/run.sh envs/scienceworld -m core.run"
-commands="$DATA_ROOT/logs/${suffix}_$kind.txt"
+environment="${ENVIRONMENT:-scienceworld}"
+# the run configs are written for ScienceWorld, so ALFWorld's runs also set the env
+case "$environment" in
+  scienceworld) recovery_run=pilot_recovery; compounding_run=pilot_compounding; env_option="" ;;
+  alfworld) recovery_run=alfworld_recovery; compounding_run=alfworld_compounding; env_option=" -o env='{name: alfworld, settings: {}}'" ;;
+  *) echo "unknown ENVIRONMENT '$environment': use scienceworld or alfworld" >&2; exit 1 ;;
+esac
+case "$environment:$kind" in
+  alfworld:episodes | alfworld:short)
+    echo "ALFWorld has no $kind runs yet: use probes or static" >&2; exit 1 ;;
+esac
+run="cluster/run.sh envs/$environment -m core.run"
+probe_items="$DATA_ROOT/probes/$environment"
+# the game is in the name, so a ScienceWorld and an ALFWorld job of one agent queued together keep their own commands
+commands="$DATA_ROOT/logs/${suffix}_${environment}_$kind.txt"
 if [ "$kind" = episodes ]; then
   hours=8
   cat > "$commands" <<CMD
@@ -39,8 +56,8 @@ CMD
 elif [ "$kind" = probes ]; then
   hours=3
   cat > "$commands" <<CMD
-$run --config runs/pilot_recovery.yaml -o run_id=pilot_recovery_$suffix -o agents='[$agent]' -o endpoint.file=\$ENDPOINT -o sampling.max_tokens=$max_tokens -o workers=8
-$run --config runs/pilot_recovery.yaml -o run_id=pilot_compounding_$suffix -o probes=$DATA_ROOT/probes/scienceworld/compounding.jsonl -o agents='[$agent]' -o endpoint.file=\$ENDPOINT -o sampling.max_tokens=$max_tokens -o workers=8
+$run --config runs/pilot_recovery.yaml -o run_id=${recovery_run}_$suffix -o probes=$probe_items/recovery.jsonl$env_option -o agents='[$agent]' -o endpoint.file=\$ENDPOINT -o sampling.max_tokens=$max_tokens -o workers=8
+$run --config runs/pilot_recovery.yaml -o run_id=${compounding_run}_$suffix -o probes=$probe_items/compounding.jsonl$env_option -o agents='[$agent]' -o endpoint.file=\$ENDPOINT -o sampling.max_tokens=$max_tokens -o workers=8
 CMD
 elif [ "$kind" = static ]; then
   hours=1
@@ -57,5 +74,5 @@ if [ -n "${SLURM_MAX_HOURS:-}" ] && [ "$hours" -gt "$SLURM_MAX_HOURS" ]; then
 fi
 sbatch --account "$SLURM_ACCOUNT" --partition "$SLURM_PARTITION" \
   --gres="gpu:${SLURM_GPU_TYPE:+$SLURM_GPU_TYPE:}${GPUS:-1}" --cpus-per-task="${SLURM_CPUS:-16}" --mem="${SLURM_MEM:-96G}" \
-  --time="$hours:00:00" --job-name "$suffix-$kind" --output "$DATA_ROOT/logs/slurm-%j.out" \
+  --time="$hours:00:00" --job-name "$suffix-$environment-$kind" --output "$DATA_ROOT/logs/slurm-%j.out" \
   cluster/serve_and_run.sbatch "${base##*/}" "$base" "$commands" "$@"
