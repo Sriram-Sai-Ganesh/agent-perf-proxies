@@ -5,6 +5,8 @@
     python -m core.probes.build compounding --tasks ... --out items.jsonl --env scienceworld --depths 0,2,5
     python -m core.probes.build state --tasks ... --out items.jsonl --env scienceworld --gaps 2,8,16 \
         --exclude-tasks $DATA_ROOT/shared/sft/chats_clean.jsonl --workers 6
+    python -m core.probes.build deferred --tasks ... --out items.jsonl --env scienceworld --gaps 2,8,16 --per-kind 8 \
+        --exclude-tasks $DATA_ROOT/shared/sft/chats_clean.jsonl --workers 6
 """
 
 import argparse
@@ -13,14 +15,14 @@ import random
 
 from core import store
 from core.env import load_environment
-from core.probes import compounding, recovery, state
+from core.probes import compounding, deferred, recovery, state
 from core.schema import TaskRow, from_record
 from core.suites import select
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("family", choices=["recovery", "compounding", "state"])
+    ap.add_argument("family", choices=["recovery", "compounding", "state", "deferred"])
     ap.add_argument("--tasks", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--env", required=True)
@@ -40,11 +42,16 @@ def main() -> None:
     ap.add_argument(
         "--gaps",
         default="2,8,16",
-        help="state: official steps between the change and the need",
+        help="state and deferred: official steps between the change or note and the need or cue",
     )
     ap.add_argument("--per-group", type=int, default=state.PER_GROUP, help="state: needs kept per task type and object")
-    ap.add_argument("--max-tries", type=int, default=state.MAX_TRIES, help="state: candidates tried per group")
-    ap.add_argument("--workers", type=int, default=1, help="state: processes, each with its own environment")
+    ap.add_argument("--per-kind", type=int, default=deferred.PER_KIND, help="deferred: groups (one cue each) per event")
+    ap.add_argument(
+        "--max-tries", type=int, default=state.MAX_TRIES, help="state and deferred: candidates tried per group"
+    )
+    ap.add_argument(
+        "--workers", type=int, default=1, help="state and deferred: processes, each with its own environment"
+    )
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
 
@@ -57,11 +64,16 @@ def main() -> None:
     ]
     if excluded:
         print(f"left out {len(excluded)} tasks named in {len(args.exclude_tasks)} files; {len(tasks)} tasks remain")
-    if args.family == "state":
+    if args.family in ("state", "deferred"):
         gaps = tuple(int(g) for g in args.gaps.split(","))
-        items, skipped = state.build(
-            args.env, settings, tasks, args.seed, gaps, args.per_group, args.max_tries, args.workers
-        )
+        if args.family == "state":
+            items, skipped = state.build(
+                args.env, settings, tasks, args.seed, gaps, args.per_group, args.max_tries, args.workers
+            )
+        else:
+            items, skipped = deferred.build(
+                args.env, settings, tasks, args.seed, gaps, args.per_kind, args.max_tries, args.workers
+            )
         for reason, count in skipped.most_common():
             print(f"skipped {count}: {reason}")
     else:
