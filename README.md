@@ -117,7 +117,8 @@ compounding probe builders, B2 (short tasks cut off after 20 steps: `runs/b2_sw_
 `cluster/submit.sh <agent> static <suffix>`, PACE question choice in `analysis/pace.py`), vLLM launcher, CPU tests.
 LoRA training data and training script (`core.sft`, `train/sft.py`, see `docs/lora.md`); the six adapters are
 trained, stored in the results dataset under `adapters/`, and listed in `configs/agents.yaml`.
-Every base agent is in `configs/agents.yaml` under each scaffold; the Notepad and Verify agents have no runs yet.
+Every base agent is in `configs/agents.yaml` under each scaffold; the Notepad and Verify agents have B2 runs but no
+long runs yet.
 Prediction, meta-evaluation and figures for B1, B2, B3 and B3-PACE (`analysis/predict.py`, `analysis/metrics.py`,
 `analysis/figures.py`, see `docs/predict.md`).
 Not yet: ALFWorld probes, state and deferred probes, probe features under a budget.
@@ -125,3 +126,5 @@ Not yet: ALFWorld probes, state and deferred probes, probe features under a budg
 `docs/colab-run-2026-11-30.md` records the B2 and B3 runs for all 8 agents, where they are, and what Colab needed.
 `docs/colab-run-2026-12-05.md` records the B2 and B3 runs of the six LoRA adapter agents and how they compare
 with their base models.
+`docs/colab-run-2026-12-06.md` records the B2 runs of the 16 Notepad and Verify agents and how they compare with
+ReAct.

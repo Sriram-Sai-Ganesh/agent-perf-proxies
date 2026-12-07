@@ -101,6 +101,8 @@ python -m core.run --config runs/b2_sw_cutoff.yaml -o run_id=b2_sw_cutoff_granit
     -o 'agents=[granite-4.1-8b/none/notepad]' -o sampling.max_tokens=512
 ```
 
+The B2 runs of all 16 Notepad and Verify agents, with these settings, are recorded in `docs/colab-run-2026-12-06.md`.
+
 **B3** asks plain questions with no scaffold, so Notepad and Verify agents are not run on it. `analysis.features b3`
 gives each agent with no answers of its own the answers of the same model under another scaffold. "Same model" means
 the same base, adapter and thinking setting.

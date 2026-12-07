@@ -59,8 +59,10 @@ ReAct against Notepad or Verify.
 ## The noise floor
 
 "seed-to-seed" predicts each agent's score over the other seeds from its score on one seed. That is how far two
-full evaluations of the same agent are apart, which no cheap method can be expected to beat. With seeds 0 and 1 for
-14 agents (all tasks): mean absolute error 0.012, Kendall tau 0.96.
+full evaluations of the same agent are apart, which no cheap method can be expected to beat. With seeds 0, 1 and 2
+for 14 agents (all tasks): mean absolute error 0.010, Kendall tau 0.93, smallest reliable gap 0.025. Two seeds had
+given 0.012, 0.96 and 0.006: the third seed shows full runs of one agent vary more than two seeds suggested. The
+three-seed results are in the results dataset under `predict/all-14-agents-3-seeds-2026-12-06/`.
 
 ## The measures (`analysis/metrics.py`)
 
