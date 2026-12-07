@@ -3,6 +3,8 @@
     python -m core.probes.build recovery --tasks $DATA_ROOT/catalogs/scienceworld.parquet --out items.jsonl \
         --env scienceworld --split train --per-task 3 --max-tasks 60
     python -m core.probes.build compounding --tasks ... --out items.jsonl --env scienceworld --depths 0,2,5
+    python -m core.probes.build state --tasks ... --out items.jsonl --env scienceworld --gaps 2,8,16 \
+        --exclude-tasks $DATA_ROOT/shared/sft/chats_clean.jsonl --workers 6
 """
 
 import argparse
@@ -11,14 +13,14 @@ import random
 
 from core import store
 from core.env import load_environment
-from core.probes import compounding, recovery
+from core.probes import compounding, recovery, state
 from core.schema import TaskRow, from_record
 from core.suites import select
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("family", choices=["recovery", "compounding"])
+    ap.add_argument("family", choices=["recovery", "compounding", "state"])
     ap.add_argument("--tasks", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--env", required=True)
@@ -26,24 +28,50 @@ def main() -> None:
     ap.add_argument("--split", default="train")
     ap.add_argument("--min-gold", type=int, default=5)
     ap.add_argument("--max-tasks", type=int, default=None, help="cap per task type")
+    ap.add_argument(
+        "--exclude-tasks",
+        nargs="*",
+        default=[],
+        help="JSONL files whose rows' task_id are left out, such as the SFT chats",
+    )
     ap.add_argument("--per-task", type=int, default=2)
     ap.add_argument("--after", type=int, default=0, help="recovery: gold steps after the failure")
     ap.add_argument("--depths", default="0,2,5")
+    ap.add_argument(
+        "--gaps",
+        default="2,8,16",
+        help="state: official steps between the change and the need",
+    )
+    ap.add_argument("--per-group", type=int, default=state.PER_GROUP, help="state: needs kept per task type and object")
+    ap.add_argument("--max-tries", type=int, default=state.MAX_TRIES, help="state: candidates tried per group")
+    ap.add_argument("--workers", type=int, default=1, help="state: processes, each with its own environment")
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
 
-    rng = random.Random(args.seed)
-    env = load_environment(args.env, json.loads(args.env_settings))
-    catalog = store.read_parquet(args.tasks)
+    settings = json.loads(args.env_settings)
+    excluded = {r["task_id"] for path in args.exclude_tasks for r in store.read(path)}
+    catalog = [r for r in store.read_parquet(args.tasks) if r["task_id"] not in excluded]
     tasks = [
         from_record(TaskRow, r)
         for r in select(catalog, args.split, min_gold=args.min_gold, cap_per_type=args.max_tasks, seed=args.seed)
     ]
-    if args.family == "recovery":
-        items = recovery.build(env, tasks, args.per_task, rng, after=args.after)
+    if excluded:
+        print(f"left out {len(excluded)} tasks named in {len(args.exclude_tasks)} files; {len(tasks)} tasks remain")
+    if args.family == "state":
+        gaps = tuple(int(g) for g in args.gaps.split(","))
+        items, skipped = state.build(
+            args.env, settings, tasks, args.seed, gaps, args.per_group, args.max_tries, args.workers
+        )
+        for reason, count in skipped.most_common():
+            print(f"skipped {count}: {reason}")
     else:
-        items = compounding.build(env, tasks, args.per_task, tuple(int(d) for d in args.depths.split(",")), rng)
-    env.close()
+        rng = random.Random(args.seed)
+        env = load_environment(args.env, settings)
+        if args.family == "recovery":
+            items = recovery.build(env, tasks, args.per_task, rng, after=args.after)
+        else:
+            items = compounding.build(env, tasks, args.per_task, tuple(int(d) for d in args.depths.split(",")), rng)
+        env.close()
     store.append(args.out, items)
     print(f"wrote {len(items)} {args.family} items to {args.out}")
 

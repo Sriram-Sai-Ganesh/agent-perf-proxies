@@ -82,6 +82,25 @@ class ScienceWorld:
             self._templates = list(self.env.get_possible_actions())
         return self._templates
 
+    def locate(self, name: str) -> list[str]:
+        """Where each object called `name` is now, from the game's own record of the world.
+
+        One path per object, from the room down to what holds it: "hallway", "kitchen > counter > drawer", or
+        "kitchen > agent > inventory" for something the agent carries.
+        """
+        paths = []
+
+        def walk(node: dict, path: list[str]) -> None:
+            for child in (node.get("contents") or {}).values():
+                if child.get("isDeleted"):
+                    continue
+                if child["name"] == name:
+                    paths.append(" > ".join(path))
+                walk(child, path + [child["name"]])
+
+        walk(self.env.getObjectTree(), [])
+        return paths
+
     def close(self) -> None:
         self.env.close()
 

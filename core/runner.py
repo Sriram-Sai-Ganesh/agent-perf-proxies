@@ -115,7 +115,8 @@ def run_probe(
     One step is scored (`meta.scored`), by exact match against the gold actions still untaken and by whether the
     environment score moved. With `continuation` > 0 the agent then keeps acting for that many steps, and the scored
     row also records `correct_progress_within`: whether the score rose above `score_before` at any point from the
-    scored step to the end of the continuation. Returns one row per step taken.
+    scored step to the end of the continuation. An item with `meta.question` has that question shown after the
+    observation of the scored step. Returns one row per step taken.
 
     A scaffold that keeps notes (Notepad) first rebuilds them over the prefix with one call per prefix step, so the
     agent has the notes it would have written; those calls come first in the returned rows (see `_rebuild_notes`).
@@ -131,6 +132,8 @@ def run_probe(
     rows: list[StepRow] = []
     observation = before.observation
     for step in range(free + 1 + continuation):
+        if step == free and item.meta.get("question"):
+            observation = f"{observation}\n\n{item.meta['question']}"
         prompt = scaffold.prompt(state, observation)
         reply = _call(client, prompt, seed * 100003 + step, sampling, thinking)
         action = scaffold.parse(state, observation, reply.text)
