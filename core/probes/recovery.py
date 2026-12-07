@@ -1,4 +1,7 @@
-"""Family (iii), error recovery: a gold prefix with one step replaced by a failing action of the same verb."""
+"""Family (iii), error recovery: a gold prefix with one step replaced by a failing action of the same verb.
+
+An item is kept only if the replaced gold step still works where the agent is asked, so the right answer is possible.
+"""
 
 import random
 
@@ -9,6 +12,9 @@ from core.schema import ProbeItem, TaskRow
 # shortcut: a failure is "silent" when the observation does not say the action failed; refine per task type if the
 # pilot shows most candidates are rejected outright
 REJECTED = ("no known action", "can't", "cannot", "not possible", "nothing happens")
+# replies to an action that did not work, for checking the right answer. REJECTED itself stays as it is, because the
+# fine-tuning data (core.sft.replay) chooses its failing actions with it
+FAILED = (*REJECTED, "it's not clear", "unknown action", "already")
 
 
 def build(env: Environment, tasks: list[TaskRow], per_task: int, rng: random.Random, after: int = 0) -> list[ProbeItem]:
@@ -32,6 +38,11 @@ def build(env: Environment, tasks: list[TaskRow], per_task: int, rng: random.Ran
             pairs, final_obs, score, valid_after = walk(env, task, actions)
             fail_obs = final_obs if after == 0 else pairs[t + 1][0]  # what the environment said to the failing action
             if any(k in fail_obs.lower() for k in REJECTED):
+                continue
+            # in ALFWorld a wrong object fills the agent's only hand; in ScienceWorld a wrong door can lead into another
+            # room, and a vague action makes the game ask which one was meant
+            right = env.step(gold[t])
+            if not right.valid or any(k in right.observation.lower() for k in FAILED):
                 continue
             items.append(
                 ProbeItem(

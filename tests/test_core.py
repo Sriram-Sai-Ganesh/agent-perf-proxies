@@ -5,6 +5,7 @@ import pytest
 from fakes import ChainEnv, ScriptedClient
 
 from core import store
+from core.env import StepResult
 from core.llm import Sampling
 from core.probes import compounding, recovery
 from core.runner import run_episode, run_probe
@@ -98,6 +99,27 @@ def test_recovery_probe_build_and_score():
     assert row.meta["scored"] and row.meta["correct_exact"] and row.meta["correct_progress"]
     back = from_record(ProbeItem, to_record(it))
     assert back == it
+
+
+class StuckAfterWrongStepEnv(ChainEnv):
+    """ChainEnv where a step out of order is accepted but leaves every later action failing, like a wrong door in
+    ScienceWorld that leads into another room."""
+
+    def reset(self, task_id):
+        self.stuck = False
+        return super().reset(task_id)
+
+    def step(self, action):
+        if self.stuck:
+            return StepResult("It's not clear how to get there from here.", 0.0, self.at / self.k, False, True)
+        result = super().step(action)
+        self.stuck = result.valid and result.reward == 0
+        return result
+
+
+def test_recovery_probe_needs_a_right_answer_that_still_works():
+    env = StuckAfterWrongStepEnv()
+    assert recovery.build(env, env.catalog(("train",)), per_task=2, rng=random.Random(0)) == []
 
 
 def test_compounding_probe_free_steps():
