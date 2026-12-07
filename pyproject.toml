@@ -13,9 +13,11 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pre-commit>=4", "pytest>=8", "ruff>=0.14"]
+figures = ["matplotlib>=3.9"]  # analysis/figures.py; kept out of the main dependencies, which the env, serve and train projects also install
 
 [tool.uv]
 package = true
+default-groups = ["dev", "figures"]
 
 [build-system]
 requires = ["hatchling"]

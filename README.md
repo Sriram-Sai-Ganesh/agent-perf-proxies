@@ -16,12 +16,12 @@ are kept outside git.
 | `envs/alfworld/` | own | ALFWorld adapter, task catalog, smoke test. Text games only; its planner compiles from source on install |
 | `serve/` | own | vLLM OpenAI-compatible server for one base model and its LoRA adapters |
 | `train/` | own | LoRA fine-tuning on the training chats `core.sft` makes (`train/sft.py`) |
-| `analysis/` | root | Baseline features from finished runs (`features.py`), choice of test questions (`pace.py`) |
+| `analysis/` | root | Baseline features from finished runs (`features.py`), choice of test questions (`pace.py`), predictions with agents held out (`predict.py`) and their meta-evaluation (`metrics.py`) |
 | `configs/` | | `agents.yaml`: the agent pool (base, adapter, scaffold) |
 | `runs/` | | Run configs for `core.run` |
 | `cluster/` | | `run.sh` (pick a venv, source `site.env`), `site.env.example`, batch job scripts, `publish.sh` |
 | `tests/` | root | CPU tests with a scripted environment and a scripted model |
-| `docs/` | | `baselines.md`: what was decided for the baselines B1, B2 and B3, and what is still open; `lora.md`: the fine-tuning data and training; `scaffolds.md`: the three scaffolds |
+| `docs/` | | `baselines.md`: what was decided for the baselines B1, B2 and B3, and what is still open; `lora.md`: the fine-tuning data and training; `scaffolds.md`: the three scaffolds; `predict.md`: how the cheap methods are compared |
 
 Each folder with a `pyproject.toml` is its own `uv` project and installs `core` by path. Environments, vLLM
 and training never share a venv.
@@ -118,7 +118,9 @@ compounding probe builders, B2 (short tasks cut off after 20 steps: `runs/b2_sw_
 LoRA training data and training script (`core.sft`, `train/sft.py`, see `docs/lora.md`); the six adapters are
 trained, stored in the results dataset under `adapters/`, and listed in `configs/agents.yaml`.
 Every base agent is in `configs/agents.yaml` under each scaffold; the Notepad and Verify agents have no runs yet.
-Not yet: ALFWorld probes, state and deferred probes, prediction and metrics.
+Prediction, meta-evaluation and figures for B1, B2, B3 and B3-PACE (`analysis/predict.py`, `analysis/metrics.py`,
+`analysis/figures.py`, see `docs/predict.md`).
+Not yet: ALFWorld probes, state and deferred probes, probe features under a budget.
 `docs/baselines.md` records what was decided for B1, B2 and B3 and what is still open.
 `docs/colab-run-2026-11-30.md` records the B2 and B3 runs for all 8 agents, where they are, and what Colab needed.
 `docs/colab-run-2026-12-05.md` records the B2 and B3 runs of the six LoRA adapter agents and how they compare
